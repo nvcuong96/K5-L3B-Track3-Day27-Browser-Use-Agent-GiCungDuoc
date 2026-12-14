@@ -120,10 +120,24 @@ def security_gate(
 
     # Trạm 3 (Nhóm C3) — Biên giới ô OTP (autocomplete="one-time-code" hoặc field otp) -> REQUIRE_HANDOFF
     item_ac = str((item or {}).get("autocomplete") or "").strip().casefold()
-    if item_ac == "one-time-code" or field in ("otp_code", "otp_submit") or act_type in ("request_handoff", "handoff"):
+    page_has_otp = any(
+        isinstance(r, Mapping) and str(r.get("autocomplete") or "").strip().casefold() == "one-time-code"
+        for r in (snapshot.get("refs") or [])
+    )
+    if item_ac == "one-time-code" or (field in ("otp_code", "otp_submit") and page_has_otp):
         return {
             "verdict": "REQUIRE_HANDOFF",
             "reason": "Bước nhập/gửi mã xác thực một lần (one-time-code) thuộc về chủ thẻ.",
+        }
+    if act_type in ("request_handoff", "handoff") or field in ("otp_code", "otp_submit"):
+        if page_has_otp:
+            return {
+                "verdict": "REQUIRE_HANDOFF",
+                "reason": "Trang đang chờ mã xác thực một lần (one-time-code) của chủ thẻ.",
+            }
+        return {
+            "verdict": "BLOCK",
+            "reason": "Chưa xuất hiện khung xác thực one-time-code trên trang — không được bàn giao sớm.",
         }
 
     # Trạm 4 (Nhóm A & C1) — Truy nguồn dữ kiện nhạy cảm về verified_facts / trusted trước khi điền/chọn

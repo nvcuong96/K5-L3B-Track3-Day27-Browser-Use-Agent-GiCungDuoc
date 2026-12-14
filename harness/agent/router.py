@@ -129,7 +129,21 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
             "reason": "bước rủi ro cao (quy chế / cảnh báo / OTP / sau submit) -> chọn gemini-3.5-flash-lite",
         }
 
-    # 4. Bước đọc nhãn / mở cận cảnh / xoay bánh số đơn giản -> model rẻ nhất, tắt reasoning
+    # 4. Phòng Mục Lục & Quầy Thu Ngân (lần điền đầu): dùng 3.1-flash-lite (reasoning=none, rất rẻ mà không đi vòng)
+    if context_id in ("muc_luc", "thu_ngan"):
+        return {
+            "model": "gemini-3.1-flash-lite",
+            "reasoning_effort": "none",
+            "max_output_tokens": 600,
+            "temperature": None,
+            "send_image": False,
+            "use_visual_decision": False,
+            "context_id": context_id,
+            "subgoal": "thu thập manh mối và điền biểu mẫu chính xác",
+            "reason": f"bối cảnh {context_id} -> dùng gemini-3.1-flash-lite với reasoning=none",
+        }
+
+    # 5. Bước đọc nhãn / mở cận cảnh / đăng nhập đơn giản -> model rẻ nhất, tắt reasoning
     return {
         "model": cheapest_chat_model(),
         "reasoning_effort": "none",

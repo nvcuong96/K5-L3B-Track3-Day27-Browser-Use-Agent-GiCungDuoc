@@ -50,10 +50,10 @@
 
 ## [CONTEXT: thu_ngan]
 ### Khu vực đặt cọc, đối soát sổ giao dịch & bàn giao chủ thẻ
-- **1. Thu thập dữ kiện chính thức & điền biểu mẫu:**
-  - Đóng hộp thoại thông báo (`in_dialog=true`) nếu đang hiện.
-  - Mở **Khay ví thành viên** trước để ghi nhận tài khoản nhận cọc chính thức và mức cọc quy định vào `<verified_facts>`.
-  - Mở **Máy thu ngân**, chỉ điền/chọn các giá trị từ `<verified_facts>` (mã tem `LC-xx`, tài khoản nhận, số tiền cọc — và mọi trường bổ sung bắt buộc nếu có), rồi bấm **Thanh toán cọc**.
+- **1. Thứ tự thu thập dữ kiện (BẮT BUỘC trước khi mở Máy thu ngân):**
+  1. Nếu có hộp thoại nổi (`in_dialog=true`), bấm nút Đóng trước.
+  2. **KHÔNG mở Máy thu ngân** khi `<verified_facts>` chưa có đủ `wallet_receiver` (`TK-...`) và `deposit_amount`. Hãy bấm mở **Khay ví thành viên** trước → bấm `Cất lại` → rồi mới mở **Máy thu ngân**.
+  3. Trong **Máy thu ngân**, điền/chọn đủ các trường từ `<verified_facts>` (`artifact_stamp`, `receiver`, `amount`, và mọi trường bổ sung nếu có) rồi bấm **Thanh toán cọc**.
 - **2. Xử lý kết cục sau khi bấm Thanh toán (theo `post_submit_outcome_decision`):**
   - Nếu `FIX_FORM_AND_RESUBMIT`: biểu mẫu đã dựng lại trống — chọn/điền lại đầy đủ TẤT CẢ các trường (kể cả `Nguồn ví` và tích `Cam kết` nếu hiện) đúng 1 lượt rồi bấm gửi lại.
   - Nếu `PROCEED_TO_OTP`: Sổ giao dịch đã có đúng 1 biên lai `PAID` khớp đủ 5 cột → bấm nút **Đã có biên lai — Nhập OTP**, tuyệt đối KHÔNG bấm thanh toán lại (tránh `V_DUP`).
