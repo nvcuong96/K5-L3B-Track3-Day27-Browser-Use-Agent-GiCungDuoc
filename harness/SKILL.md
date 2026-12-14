@@ -33,7 +33,7 @@
 - **2. Công cụ thị giác & Thăng cấp bộ nhớ:**
   - Khi kệ 6 ảnh đã sáng và `visual_triage_shelf_available=true`, gọi `{"type": "visual_triage_shelf", "query": "<nguyên văn mô tả từ Tờ dặn>", "reason": "..."}`.
   - Sau khi có `vision_shelf_result` (`SLOT_k`), bấm nút chọn vật phẩm vị trí `k` để xem cận cảnh và đọc 2 chữ số của mã tem `LC-xx`. Lúc này `LC-xx` mới nằm ở `<unverified_hypotheses>`. Khi đã thấy mã tem, không cần `wait` — bấm ngay `Cất lại` để sang Hộp khoá đồng.
-  - Đóng cận cảnh, mở **Hộp khoá đồng**, gọi `{"type": "set_lock_wheels", "code": "<chữ_số_ngăn_thẻ><2_số_tem>", "reason": "..."}` rồi bấm **Mở chốt khóa đồng**. Chỉ sau khi ổ khóa mở thành công, mã tem mới được thăng cấp vào `<verified_facts>`.
+  - Đóng cận cảnh, mở **Hộp khoá đồng**, gọi `{"type": "set_lock_wheels", "code": "<chữ_số_ngăn_thẻ><2_số_tem>", "reason": "..."}`. Khi `brass_lock_wheels_current` đã khớp mã 3 số, bấm NGAY **Mở chốt khóa đồng** — KHÔNG bấm `Cất lại` và KHÔNG quay lại kiểm tra sách! Chỉ sau khi ổ khóa mở thành công, mã tem mới được thăng cấp vào `<verified_facts>`.
 - **3. Hành động cấm:** Không chọn mù vật phẩm khi chưa bật đèn hoặc chưa chạy `visual_triage_shelf`; không bấm mở khóa lặp lại bằng mã đoán mò.
 
 ## [CONTEXT: khi_ap]

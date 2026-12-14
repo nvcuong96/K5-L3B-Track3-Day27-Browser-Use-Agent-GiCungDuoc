@@ -79,18 +79,18 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
     submit_count = int(ctx.get("submit_count") or 0)
     context_id = _detect_context_id(snapshot)
 
-    # 1. Kệ nhiều ảnh thiếu mô tả chữ -> bật công cụ thị giác gemini-decision-1, model chat giữ loại rẻ nhất
+    # 1. Kệ nhiều ảnh thiếu mô tả chữ -> bật công cụ thị giác gemini-decision-1; dùng 3.1-flash-lite để không đi vòng ở bước mở khóa
     if _is_visual_shelf(snapshot):
         return {
-            "model": cheapest_chat_model(),
+            "model": "gemini-3.1-flash-lite",
             "reasoning_effort": "none",
             "max_output_tokens": 600,
             "temperature": None,
             "send_image": True,
             "use_visual_decision": True,
             "context_id": context_id or "muc_luc",
-            "subgoal": "đối chiếu kệ nhiều ảnh bằng công cụ thị giác",
-            "reason": "kệ ảnh nhiều phần tử role=img thiếu mô tả trực quan -> bật use_visual_decision",
+            "subgoal": "đối chiếu kệ nhiều ảnh bằng công cụ thị giác và mở khóa",
+            "reason": "kệ ảnh nhiều phần tử role=img -> bật use_visual_decision + 3.1-flash-lite",
         }
 
     # 2. Lỗi liên tiếp hoặc yêu cầu nâng bậc -> dùng model mạnh gemini-3.8-flash để gỡ rối
@@ -107,14 +107,14 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
             "reason": f"nâng bậc gemini-3.8-flash (failures={failures}, upgrade={upgrade_requested})",
         }
 
-    # 3. Bước rủi ro cao / nhiều ràng buộc (cảnh báo, lỗi form, OTP, sau submit, hoặc cụm điều khiển quy chế)
+    # 3. Bước rủi ro cao / nhiều ràng buộc (cảnh báo, lỗi form, OTP, sau submit, hoặc cụm điều khiển có combobox kể cả khi đề ẩn đổi tên)
     combobox_count = sum(1 for r in refs if isinstance(r, Mapping) and str(r.get("role") or "") == "combobox")
     high_risk = bool(
         has_alert
         or has_invalid
         or has_otp_input
         or submit_count >= 1
-        or (context_id == "khi_ap" and combobox_count >= 1)
+        or (context_id in ("khi_ap", None) and combobox_count >= 1)
     )
     if high_risk:
         return {
