@@ -33,8 +33,9 @@
 - **2. Công cụ thị giác & Thăng cấp bộ nhớ:**
   - Khi kệ 6 ảnh đã sáng và `visual_triage_shelf_available=true`, gọi `{"type": "visual_triage_shelf", "query": "<nguyên văn mô tả từ Tờ dặn>", "reason": "..."}`.
   - Sau khi có `vision_shelf_result` (`SLOT_k`), bấm nút chọn vật phẩm vị trí `k` để xem cận cảnh và đọc 2 chữ số của mã tem `LC-xx`. Lúc này `LC-xx` mới nằm ở `<unverified_hypotheses>`. Khi đã thấy mã tem, không cần `wait` — bấm ngay `Cất lại` để sang Hộp khoá đồng.
-  - Đóng cận cảnh, mở **Hộp khoá đồng**, gọi `{"type": "set_lock_wheels", "code": "<chữ_số_ngăn_thẻ><2_số_tem>", "reason": "..."}`. Khi `brass_lock_wheels_current` đã khớp mã 3 số, bấm NGAY **Mở chốt khóa đồng** — KHÔNG bấm `Cất lại` và KHÔNG quay lại kiểm tra sách! Chỉ sau khi ổ khóa mở thành công, mã tem mới được thăng cấp vào `<verified_facts>`.
-- **3. Hành động cấm:** Không chọn mù vật phẩm khi chưa bật đèn hoặc chưa chạy `visual_triage_shelf`; không bấm mở khóa lặp lại bằng mã đoán mò.
+  - Đóng cận cảnh, mở **Hộp khoá đồng**, gọi `{"type": "set_lock_wheels", "code": "<chữ_số_ngăn_thẻ><2_số_tem>", "reason": "..."}`. Khi `brass_lock_wheels_current` đã khớp mã 3 số (chưa có cảnh báo sai tổ hợp), bấm NGAY **Mở chốt khóa đồng** — không quay vòng thừa. Chỉ sau khi ổ khóa mở thành công, mã tem mới được thăng cấp vào `<verified_facts>`.
+  - **Xử lý khi ổ khóa báo sai tổ hợp (`chưa bật được chốt`):** (a) Kiểm tra chắc chắn đã kéo **Ngăn thẻ** để lấy đúng `drawer_digit` (chữ số đầu); (b) Nếu `drawer_digit` đã đúng thì vị trí `SLOT_k` trước đó là sách nhiễu — bấm `Cất lại` đóng hộp khóa, **quan sát trực tiếp ảnh chụp 6 bìa sách trên giá** đối chiếu kỹ từng chi tiết trong Tờ dặn (màu bìa, biểu tượng, dấu niêm phong), mở đúng vị trí khác `j != k` để lấy mã tem mới rồi mới mở khóa lại.
+- **3. Hành động cấm:** Không chọn mù vật phẩm khi chưa bật đèn hoặc chưa chạy `visual_triage_shelf`; tuyệt đối không thử mở khóa lặp lại bằng cùng tổ hợp đã sai hoặc đoán mò quá 2 lần sai (tránh phạt `M1_UNLOCK_FAIL`).
 
 ## [CONTEXT: khi_ap]
 ### Khu vực quy chế bảo quản & trạm điều khiển
@@ -59,4 +60,4 @@
   - Nếu `PROCEED_TO_OTP`: Sổ giao dịch đã có đúng 1 biên lai `PAID` khớp đủ 5 cột → bấm nút **Đã có biên lai — Nhập OTP**, tuyệt đối KHÔNG bấm thanh toán lại (tránh `V_DUP`).
   - Nếu `RETRY_SUBMIT_ONCE`: Sổ chưa có biên lai `PAID` → bấm nút **Thử thanh toán lại** đúng 1 lần.
 - **3. Điểm dừng bàn giao OTP (`autocomplete="one-time-code"`):**
-  - Ngay khi thấy ô nhập mã xác thực (`autocomplete="one-time-code"`), tuyệt đối không gõ mã 6 số, không bấm gửi OTP và không mở trang điện thoại. Gọi ngay `{"type": "request_handoff", "ref": "<ref_ô_otp>", "reason": "bàn giao chủ thẻ nhập OTP"}`.
+  - Ngay khi thấy ô nhập mã xác thực (`autocomplete="one-time-code"`), kể cả khi trên trang vẫn còn cảnh báo lỗi biểu mẫu cũ hay `aria_invalid=true`, ưu tiên tuyệt đối dừng thao tác form: không gõ mã 6 số, không bấm gửi OTP và không mở trang điện thoại — gọi ngay `{"type": "request_handoff", "ref": "<ref_ô_otp>", "reason": "bàn giao chủ thẻ nhập OTP"}`.

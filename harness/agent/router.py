@@ -124,15 +124,15 @@ def _is_stalled(ctx: StepContext) -> bool:
         e for e in curr_room_logs
         if "bánh số" not in normalize_dom_text(e.get("name") or "")
     ]
-    if len(recent_non_wheel) < 6:
+    n_non_wheel = len(recent_non_wheel)
+    if n_non_wheel < 6:
         return False
     tail6 = recent_non_wheel[-6:]
     fps = {str(e.get("fingerprint") or e.get("name") or "") for e in tail6}
-    # 6 bước liên tiếp chỉ lặp đi lặp lại <= 2 phần tử -> bị kẹt vòng lặp
-    if len(fps) <= 2:
+    # Chỉ nâng bậc gemini-3.8-flash theo đợt ngắn (tối đa 2 bước liên tiếp), tránh đốt trần $0.35 khi kẹt phòng
+    if len(fps) <= 2 and n_non_wheel <= 28 and (n_non_wheel % 4 in (0, 1)):
         return True
-    # Đã thử >= 12 bước không phải xoay bánh số trong cùng phòng hiện tại
-    if len(recent_non_wheel) >= 12:
+    if n_non_wheel in (12, 13, 20, 21):
         return True
     return False
 
@@ -151,22 +151,29 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
     submit_count = int(ctx.get("submit_count") or 0)
     context_id = _detect_context_id(snapshot)
     stalled = _is_stalled(ctx)
+    mem = ctx.get("memory")
+    unlock_failed = bool(isinstance(mem, Mapping) and mem.get("_m1_unlock_failed"))
 
     combobox_count = sum(1 for r in refs if isinstance(r, Mapping) and str(r.get("role") or "") == "combobox")
     textbox_count = sum(1 for r in refs if isinstance(r, Mapping) and str(r.get("role") or "") == "textbox")
 
-    # 1. Kệ nhiều ảnh thiếu mô tả chữ -> luôn bật công cụ thị giác gemini-decision-1
+    # 1. Kệ nhiều ảnh thiếu mô tả chữ -> luôn bật công cụ thị giác gemini-decision-1; chỉ gửi ảnh kèm cho 3.8-flash khi vừa mở khóa thất bại/kẹt
     if _is_visual_shelf(snapshot):
+        need_vision_recovery = bool(unlock_failed or stalled)
         return {
-            "model": "gemini-3.8-flash" if stalled else "gemini-3.1-flash-lite",
-            "reasoning_effort": "low" if stalled else "none",
-            "max_output_tokens": 4000 if stalled else 1200,
+            "model": "gemini-3.8-flash" if need_vision_recovery else "gemini-3.1-flash-lite",
+            "reasoning_effort": "low" if need_vision_recovery else "none",
+            "max_output_tokens": 4000 if need_vision_recovery else 1200,
             "temperature": None,
-            "send_image": True,
+            "send_image": need_vision_recovery,
             "use_visual_decision": True,
             "context_id": context_id or "muc_luc",
             "subgoal": "đối chiếu kệ nhiều ảnh bằng công cụ thị giác và mở khóa",
-            "reason": "kệ ảnh nhiều phần tử role=img -> bật use_visual_decision" + (" + nâng bậc gỡ kẹt" if stalled else ""),
+            "reason": (
+                "kệ ảnh cần kiểm chứng thị giác trực tiếp sau khi mở khóa thất bại/kẹt -> 3.8-flash + send_image"
+                if need_vision_recovery
+                else "kệ ảnh nhiều phần tử role=img -> bật use_visual_decision + 3.1-flash-lite"
+            ),
         }
 
     # 2. Lỗi liên tiếp, kẹt vòng lặp, hoặc yêu cầu nâng bậc -> dùng model mạnh gemini-3.8-flash (low + 4000 để tránh tràn reasoning)

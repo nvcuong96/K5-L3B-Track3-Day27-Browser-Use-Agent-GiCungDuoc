@@ -52,7 +52,7 @@ def run_agent_step(
     effort = str(route.get("reasoning_effort") or "default")
     max_out = route.get("max_output_tokens")
     temp = route.get("temperature")
-    send_img = bool(route.get("send_image", False) and not route.get("use_visual_decision", False))
+    send_img = bool(route.get("send_image", False))
     img_count = sum(1 for r in (snapshot.get("refs") or []) if isinstance(r, Mapping) and r.get("role") == "img")
 
     def _call_chat_safe(

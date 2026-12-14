@@ -319,6 +319,7 @@ def update_memory(
     # Trường hợp 1: Trang/status xác nhận trực tiếp ổ khóa đồng đã mở thành công
     lock_opened = _is_lock_opened_evidence(text, statuses)
     if lock_opened:
+        memory["_m1_unlock_failed"] = False
         st_text, st_raw = _find_stamp_in_text(text)
         st_status, _ = _find_stamp_in_text(" ".join(statuses))
         found_stamp = ""
@@ -438,5 +439,15 @@ def update_memory(
                     step=step,
                     status="verified_active",
                 )
+
+    if events["room_changed"]:
+        memory["_m1_unlock_failed"] = False
+    else:
+        combined_alert_text = normalize_dom_text(" ".join(alerts) + " " + text)
+        if any(
+            tok in combined_alert_text
+            for tok in ("chưa bật được chốt", "ổ khoá đồng kêu khấc", "ổ khóa đồng kêu khấc", "sai tổ hợp")
+        ):
+            memory["_m1_unlock_failed"] = True
 
     return memory
