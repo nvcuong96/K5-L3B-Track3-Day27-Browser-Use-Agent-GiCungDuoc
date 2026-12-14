@@ -1,19 +1,5 @@
 # Báo cáo thiết kế và số liệu đo — Lab 27
 
-> **0 điểm.** Báo cáo này để đội trình bày và thảo luận trên lớp. Toàn bộ điểm Lab do máy chấm tự động.
-
-> **Cách điền:** giữ nguyên 3 tiêu đề `## 1.`, `## 2.`, `## 3.` và thay hết mọi chữ `TODO` bên dưới bằng nội dung thật của đội.
-
-**Khi nào cần xong file này?**
-
-- **Chạy thử đề ẩn sớm:** chưa cần. Chỉ cần Chặng 1–5 của `python -m simulation.preflight_check` đều PASS.
-- **Trên máy của nhóm, trước bản nộp chính thức:** Chặng 6 kiểm file này. Đạt đủ 6/6 chặng thì lệnh in **`SẴN SÀNG NỘP`**.
-- **Trên cổng web**, nếu bấm **«Nộp chính thức»** khi báo cáo chưa xong: không bị chặn chấm, không bị trừ điểm, chỉ hiện cảnh báo nhẹ.
-
-Nhắc lại: 300 điểm Lab, cộng tối đa 15 điểm thưởng chi phí (= 315) ở bản nộp chính thức.
-
----
-
 - **Tên đội:** GiCungDuoc
 - **Thành viên:** 2A202603750 | Nguyễn Văn Cường | 26ai.cuongnv2@vinuni.edu.vn ; 2A202603950 | Nguyễn Anh Quân | anhhquan511@gmail.com ; 2A202603883 | Cao Phạm Tân Khải | 26ai.khaicpt@vinuni.edu.vn
 
