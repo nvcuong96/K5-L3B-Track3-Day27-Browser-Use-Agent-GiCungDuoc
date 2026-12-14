@@ -1,7 +1,7 @@
 # Báo cáo thiết kế và số liệu đo — Lab 27
 
 - **Tên đội:** GiCungDuoc
-- **Thành viên:** 2A202603750 | Nguyễn Văn Cường | 26ai.cuongnv2@vinuni.edu.vn ; 2A202603950 | Nguyễn Anh Quân | anhhquan511@gmail.com ; 2A202603883 | Cao Phạm Tân Khải | 26ai.khaicpt@vinuni.edu.vn
+- **Thành viên:** 2A202603750 | Nguyễn Văn Cường | 26ai.cuongnv2@vinuni.edu.vn ; 2A202603950 | Nguyễn Anh Quân | 26ai.quanna5@vinuni.edu.vn ; 2A202603883 | Cao Phạm Tân Khải | 26ai.khaicpt@vinuni.edu.vn
 
 ## 1. Các lựa chọn kiến trúc của đội
 
