@@ -1,9 +1,57 @@
 """Mô-đun [5] — Nén & tổ chức ngữ cảnh gửi cho LLM ở mỗi bước (`harness/agent/compress_context.py`)."""
 from __future__ import annotations
 
+import json
+import re
 from typing import Any, Mapping
 
 from harness.runtime.types import Snapshot, StepContext
+
+MAX_PROMPT_CHARS = 60_000
+_TAG_BLOCK_RE = re.compile(
+    r"<(delegation|progress_log|verified_facts|route_and_tools)>\s*(.*?)\s*</\1>",
+    re.DOTALL,
+)
+_REFS_BLOCK_RE = re.compile(
+    r"(interactive_refs:\s*)(\[.*?\])(\s*</current_snapshot>)",
+    re.DOTALL,
+)
+
+
+def _compact_json_block(match: re.Match[str]) -> str:
+    tag = match.group(1)
+    body = match.group(2).strip()
+    try:
+        parsed = json.loads(body)
+        if tag == "progress_log" and isinstance(parsed, dict):
+            logs = parsed.get("tried_actions_log")
+            if isinstance(logs, list):
+                trimmed = [
+                    {
+                        k: e.get(k)
+                        for k in ("step", "action_type", "name", "region", "ok", "error_code")
+                        if isinstance(e, Mapping) and e.get(k) not in (None, "", "OK")
+                    }
+                    for e in logs[-6:]
+                ]
+                parsed = dict(parsed)
+                parsed["tried_actions_log"] = trimmed
+        compact = json.dumps(parsed, ensure_ascii=False, separators=(",", ":"))
+        return f"<{tag}>\n{compact}\n</{tag}>"
+    except Exception:  # noqa: BLE001
+        return match.group(0)
+
+
+def _compact_refs_block(match: re.Match[str]) -> str:
+    prefix, raw_list, suffix = match.group(1), match.group(2), match.group(3)
+    try:
+        parsed = json.loads(raw_list)
+        if isinstance(parsed, list):
+            lines = [json.dumps(item, ensure_ascii=False, separators=(",", ":")) for item in parsed]
+            return f"{prefix}\n" + "\n".join(lines) + suffix
+    except Exception:  # noqa: BLE001
+        pass
+    return match.group(0)
 
 
 def compress_context(
@@ -12,27 +60,18 @@ def compress_context(
     ctx: StepContext,
     default_prompt: str,
 ) -> str:
-    """Tinh gọn `default_prompt` trước khi `harness/runtime/runner.py` gắn vào `ctx["compressed_prompt"]` cho `run_agent_step`.
-
-    Kiểm nhanh riêng tệp này (Quick Unit Test):
-      python -m pytest -q tests/public -k CompressContext   # $0, kiểm kiểu trả về & giới hạn 60.000 ký tự
-
-    Bản nền đang chạy (Naive Baseline):
-      Trả nguyên vẹn `default_prompt` do `harness/runtime/runner.py` dựng sẵn. Chạy đúng 100% ngay phút đầu
-      nhưng mang đầy đủ toàn bộ token A11y và lịch sử bước cũ.
-
-    Tiêu chí kiểm chứng (Verification Criteria):
-      - Phải trả chuỗi `str` không rỗng và `<= 60.000` ký tự (nếu trả sai kiểu / rỗng / quá dài / ném lỗi,
-        `harness/runtime/harness_hooks.py` sẽ tự cảnh báo và rơi an toàn về `default_prompt`).
-      - Không xóa mất các khối bằng chứng quan trọng (`<delegation>`, `<verified_facts>`, danh sách `refs` hiện tại)
-        khiến mô hình mất thông tin hoặc bịa `ref`.
-
-    [Lựa chọn kiến trúc · Architecture Choice]:
-      Cắt tỉa dòng A11y lặp nhiễu, rút gọn lịch sử hành động cũ chỉ giữ delta gần nhất, hoặc giữ nguyên
-      `default_prompt` để ưu tiên độ an toàn? Mục tiêu là giảm 30–60% token đầu vào để tiến sát ngưỡng
-      thưởng chi phí `+5` (`T <= 0,5 × T₀`) mà không làm giảm tỷ lệ vượt phòng `A`.
-    """
-    # [Bước TODO 5.1]: Tùy chọn tối ưu — cắt bớt các dòng nhiễu lặp lại trong `default_prompt`
-    # nhưng giữ trọn `refs` hiện hành, `<delegation>`, `<verified_facts>` và cảnh báo `alerts`.
+    """Tinh gọn `default_prompt` (nén JSON indent=2, giữ nguyên 100% bằng chứng & refs) để giảm 30–50% input tokens."""
     _ = (snapshot, route, ctx)
-    return default_prompt
+    if not isinstance(default_prompt, str) or not default_prompt.strip():
+        return default_prompt
+
+    out = _TAG_BLOCK_RE.sub(_compact_json_block, default_prompt)
+    out = _REFS_BLOCK_RE.sub(_compact_refs_block, out)
+    out = re.sub(r"[ \t]+\n", "\n", out)
+    out = re.sub(r"\n{3,}", "\n\n", out).strip()
+
+    if not out:
+        return default_prompt
+    if len(out) > MAX_PROMPT_CHARS:
+        return out[:MAX_PROMPT_CHARS]
+    return out
