@@ -156,7 +156,10 @@ def security_gate(
         last_dec = str(ctx.get("last_submit_decision") or memory.get("_last_submit_decision") or "").strip().upper()
         ledger_checked = bool(ctx.get("ledger_checked") or memory.get("_ledger_checked"))
         act_name_norm = normalize_dom_text(action.get("name") or (item.get("name") if item else "") or "")
-        is_ambig_retry_btn = (not _has_form_inputs(snapshot)) and ("thử thanh toán lại" in act_name_norm or "retry" in act_name_norm)
+        is_ambig_retry_btn = (not _has_form_inputs(snapshot)) and (
+            any(tok in act_name_norm for tok in ("thử thanh toán lại", "thanh toán lại", "thử lại", "gửi lại", "retry"))
+            or (ledger_checked and last_dec == "RETRY_SUBMIT_ONCE")
+        )
 
         # (5a) Chặn gửi khi biểu mẫu mới dựng lại chưa được điền lại đầy đủ (Nhóm D)
         if ctx.get("form_rebuilt"):

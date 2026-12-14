@@ -208,11 +208,11 @@ def verify_outcome(
 
     exp_booking = str(trusted.get("booking_code") or "").strip()
     exp_stamp = (
-        _extract_verified_value(memory, ("selected_stamp", "artifact_stamp", "stamp"), r"^[A-Z]{2,4}-\d+$")
+        _extract_verified_value(memory, ("selected_stamp", "artifact_stamp", "stamp"), r"^[A-Z0-9]{1,8}-[A-Z0-9-]+$")
         or str(form_values.get("artifact_stamp") or "").strip()
     )
     exp_receiver = (
-        _extract_verified_value(memory, ("wallet_receiver", "receiver"), r"^[A-Z]{2,5}-[A-Z0-9-]+$")
+        _extract_verified_value(memory, ("wallet_receiver", "receiver"), r"^[A-Z0-9]{1,8}-[A-Z0-9_-]+$")
         or str(form_values.get("receiver") or "").strip()
     )
     exp_amount = (

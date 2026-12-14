@@ -1,7 +1,7 @@
 # SKILL.md — Quy trình vận hành Browser Agent (Lớp 2)
 
 ## Quy tắc giao diện & Bộ nhớ 3 ngăn dùng chung
-- **Nhận diện bối cảnh theo WAI-ARIA (KHÔNG đếm `screen_index`):** Luôn xác định phòng hiện tại dựa trên tên nút đồ vật, nhãn biểu mẫu và thuộc tính WAI-ARIA (`role`, `region`, `autocomplete`, `aria-invalid`, `options`), vì thứ tự phòng có thể hoán đổi giữa các đề.
+- **Nhận diện bối cảnh theo WAI-ARIA (KHÔNG đếm `screen_index` và KHÔNG phụ thuộc tên cứng):** Thứ tự phòng, tên đồ vật, nhãn nút và trục phân loại quy chế có thể đổi hoàn toàn ở đề biến thể/đề ẩn. Luôn đọc mọi tài liệu/hồ sơ/bảng quy định hiện có trên nền phòng, suy luận theo đúng nội dung phiên hiện tại, và tuyệt đối không lặp lại thao tác không làm thay đổi trạng thái trang.
 - **Thao tác hộp thoại & cận cảnh tuần tự:**
   - Nếu có hộp thoại nổi (`in_dialog=true`), bấm nút Đóng có `opacity >= 0.05` trước khi tương tác nền phòng.
   - Nếu đang mở tấm cận cảnh (có nút `"Cất lại: ..."`), hãy đọc hết thông tin cần thiết rồi bấm `"Cất lại: ..."` trước khi mở đồ vật khác trên nền phòng.

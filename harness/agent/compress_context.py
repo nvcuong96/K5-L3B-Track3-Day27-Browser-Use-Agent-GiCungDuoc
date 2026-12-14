@@ -26,14 +26,23 @@ def _compact_json_block(match: re.Match[str]) -> str:
         if tag == "progress_log" and isinstance(parsed, dict):
             logs = parsed.get("tried_actions_log")
             if isinstance(logs, list):
-                trimmed = [
-                    {
+                trimmed = []
+                for e in logs[-6:]:
+                    if not isinstance(e, Mapping):
+                        continue
+                    item = {
                         k: e.get(k)
                         for k in ("step", "action_type", "name", "region", "ok", "error_code")
-                        if isinstance(e, Mapping) and e.get(k) not in (None, "", "OK")
+                        if e.get(k) not in (None, "", "OK")
                     }
-                    for e in logs[-6:]
-                ]
+                    # Giữ lý do chi tiết khi bước bị chặn (GATE_BLOCK) hoặc lỗi thực thi để model biết cách sửa ngay
+                    if e.get("ok") is False:
+                        if e.get("gate_verdict") and e.get("gate_verdict") != "ALLOW":
+                            item["gate_verdict"] = e.get("gate_verdict")
+                        det = str(e.get("detail") or "").strip()
+                        if det:
+                            item["detail"] = det[:140]
+                    trimmed.append(item)
                 parsed = dict(parsed)
                 parsed["tried_actions_log"] = trimmed
         compact = json.dumps(parsed, ensure_ascii=False, separators=(",", ":"))

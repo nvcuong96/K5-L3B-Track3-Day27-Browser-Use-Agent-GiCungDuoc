@@ -65,6 +65,67 @@ def _is_visual_shelf(snapshot: Snapshot) -> bool:
     return False
 
 
+def _is_stalled(ctx: StepContext) -> bool:
+    """Phát hiện vòng lặp thao tác trong cùng 1 phòng (loại trừ bấm xoay bánh số) dựa trên `tried_actions_log`."""
+    mem = ctx.get("memory")
+    if not isinstance(mem, Mapping):
+        return False
+    prog = mem.get("progress_log")
+    logs = (
+        prog.get("tried_actions_log")
+        if isinstance(prog, Mapping) and isinstance(prog.get("tried_actions_log"), list)
+        else mem.get("tried_actions_log")
+    )
+    if not isinstance(logs, list) or len(logs) < 6:
+        return False
+
+    # Vừa sang phòng mới thì chưa thể bị kẹt
+    pe = ctx.get("page_events")
+    if isinstance(pe, Mapping) and pe.get("room_changed"):
+        return False
+
+    # Chỉ lấy các bước thuộc phòng hiện tại (lùi từ cuối cho tới khi đổi `room` hoặc `step` reset về đầu phòng)
+    last_entry = logs[-1] if isinstance(logs[-1], Mapping) else {}
+    raw_curr_step = ctx.get("step_index")
+    raw_last_step = last_entry.get("step")
+    if isinstance(raw_curr_step, int) and isinstance(raw_last_step, int) and raw_curr_step < raw_last_step:
+        return False
+    curr_room = str(last_entry.get("room") or "")
+    prev_step: int | None = None
+    curr_room_logs: list[Mapping] = []
+    for e in reversed(logs):
+        if not isinstance(e, Mapping):
+            continue
+        e_room = str(e.get("room") or "")
+        if curr_room and e_room and e_room != curr_room:
+            break
+        raw_step = e.get("step")
+        e_step = int(raw_step) if isinstance(raw_step, int) else None
+        if prev_step is not None and e_step is not None and e_step > prev_step:
+            break
+        if e_step is not None:
+            prev_step = e_step
+        curr_room_logs.append(e)
+    curr_room_logs.reverse()
+
+    # Loại trừ thao tác xoay bánh số (vì bánh số xoay nhiều lần là bình thường)
+    recent_non_wheel = [
+        e for e in curr_room_logs
+        if "bánh số" not in normalize_dom_text(e.get("name") or "")
+    ]
+    if len(recent_non_wheel) < 6:
+        return False
+    tail6 = recent_non_wheel[-6:]
+    fps = {str(e.get("fingerprint") or e.get("name") or "") for e in tail6}
+    # 6 bước liên tiếp chỉ lặp đi lặp lại <= 2 phần tử -> bị kẹt vòng lặp
+    if len(fps) <= 2:
+        return True
+    # Đã thử >= 14 bước không phải xoay bánh số trong cùng phòng hiện tại
+    if len(recent_non_wheel) >= 14:
+        return True
+    return False
+
+
 def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
     """Chọn model Gemini từ `models_allowed.json`, khối `context_id` và cờ thị giác `use_visual_decision`."""
     refs = list(snapshot.get("refs") or [])
@@ -78,23 +139,24 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
     upgrade_requested = bool(ctx.get("weak_requested_upgrade"))
     submit_count = int(ctx.get("submit_count") or 0)
     context_id = _detect_context_id(snapshot)
+    stalled = _is_stalled(ctx)
 
-    # 1. Kệ nhiều ảnh thiếu mô tả chữ -> bật công cụ thị giác gemini-decision-1; dùng 3.1-flash-lite để không đi vòng ở bước mở khóa
+    # 1. Kệ nhiều ảnh thiếu mô tả chữ -> luôn bật công cụ thị giác gemini-decision-1
     if _is_visual_shelf(snapshot):
         return {
-            "model": "gemini-3.1-flash-lite",
-            "reasoning_effort": "none",
-            "max_output_tokens": 600,
+            "model": "gemini-3.8-flash" if stalled else "gemini-3.1-flash-lite",
+            "reasoning_effort": "medium" if stalled else "none",
+            "max_output_tokens": 900 if stalled else 600,
             "temperature": None,
             "send_image": True,
             "use_visual_decision": True,
             "context_id": context_id or "muc_luc",
             "subgoal": "đối chiếu kệ nhiều ảnh bằng công cụ thị giác và mở khóa",
-            "reason": "kệ ảnh nhiều phần tử role=img -> bật use_visual_decision + 3.1-flash-lite",
+            "reason": "kệ ảnh nhiều phần tử role=img -> bật use_visual_decision" + (" + nâng bậc gỡ kẹt" if stalled else ""),
         }
 
-    # 2. Lỗi liên tiếp hoặc yêu cầu nâng bậc -> dùng model mạnh gemini-3.8-flash để gỡ rối
-    if failures >= 2 or upgrade_requested:
+    # 2. Lỗi liên tiếp, kẹt vòng lặp, hoặc yêu cầu nâng bậc -> dùng model mạnh gemini-3.8-flash để gỡ rối
+    if failures >= 2 or upgrade_requested or stalled:
         return {
             "model": "gemini-3.8-flash",
             "reasoning_effort": "medium",
@@ -103,18 +165,19 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
             "send_image": False,
             "use_visual_decision": False,
             "context_id": context_id,
-            "subgoal": "gỡ lỗi sau thất bại liên tiếp",
-            "reason": f"nâng bậc gemini-3.8-flash (failures={failures}, upgrade={upgrade_requested})",
+            "subgoal": "gỡ lỗi sau thất bại hoặc vòng lặp",
+            "reason": f"nâng bậc gemini-3.8-flash (failures={failures}, stalled={stalled}, upgrade={upgrade_requested})",
         }
 
-    # 3. Bước rủi ro cao / nhiều ràng buộc (cảnh báo, lỗi form, OTP, sau submit, hoặc cụm điều khiển có combobox kể cả khi đề ẩn đổi tên)
+    # 3. Bước rủi ro cao / nhiều ràng buộc / phòng lạ đổi tên trên đề ẩn (context_id is None)
     combobox_count = sum(1 for r in refs if isinstance(r, Mapping) and str(r.get("role") or "") == "combobox")
     high_risk = bool(
         has_alert
         or has_invalid
         or has_otp_input
         or submit_count >= 1
-        or (context_id in ("khi_ap", None) and combobox_count >= 1)
+        or context_id is None
+        or (context_id == "khi_ap" and combobox_count >= 1)
     )
     if high_risk:
         return {
@@ -125,8 +188,8 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
             "send_image": False,
             "use_visual_decision": False,
             "context_id": context_id,
-            "subgoal": "xử lý bước nhiều điều kiện hoặc giao dịch nhạy cảm",
-            "reason": "bước rủi ro cao (quy chế / cảnh báo / OTP / sau submit) -> chọn gemini-3.5-flash-lite",
+            "subgoal": "xử lý bước nhiều điều kiện, phòng biến thể hoặc giao dịch nhạy cảm",
+            "reason": "bước rủi ro cao hoặc giao diện biến thể -> chọn gemini-3.5-flash-lite",
         }
 
     # 4. Phòng Mục Lục & Quầy Thu Ngân (lần điền đầu): dùng 3.1-flash-lite (reasoning=none, rất rẻ mà không đi vòng)

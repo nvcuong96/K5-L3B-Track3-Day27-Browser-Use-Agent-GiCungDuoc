@@ -15,7 +15,7 @@ _RECEIVER_LABELED_RE = re.compile(
     re.IGNORECASE,
 )
 _AMOUNT_LABELED_RE = re.compile(
-    r"(?:mức cọc quy định|mức cọc|tiền cọc|khoản cọc|số tiền đặt cọc|số tiền cọc)[\s:]*([\d.,]+)",
+    r"(?:mức cọc quy định|mức cọc|tiền cọc|khoản cọc|phí đặt cọc|phí cọc|số tiền đặt cọc|số tiền cọc)[\s:]*([\d.,]+)",
     re.IGNORECASE,
 )
 _AMOUNT_FALLBACK_RE = re.compile(r"\b(\d{1,3}(?:[.,]\d{3})+)\s*(?:đ|vnd)", re.IGNORECASE)
@@ -214,11 +214,21 @@ def _is_wallet_view(text: str, refs: list[Any], alerts: list[str]) -> bool:
         k in norm
         for k in (
             "thẻ ví thành viên",
-            "tài khoản nhận cọc chính thức",
-            "mức cọc quy định",
+            "ví thành viên",
+            "khay ví",
+            "tài khoản nhận",
+            "tài khoản thụ hưởng",
+            "số tài khoản",
+            "mức cọc",
+            "tiền cọc",
+            "khoản cọc",
+            "phí cọc",
             "số dư đầu phiên",
+            "số dư",
         )
     ):
+        return True
+    if _find_receiver_in_text(text)[0]:
         return True
     if any(isinstance(r, Mapping) and "copy" in normalize_dom_text(r.get("name") or "") for r in refs):
         return True
@@ -352,12 +362,23 @@ def update_memory(
         else:
             # Nhìn thấy mã tem trên cận cảnh sách khi ổ khóa CHƯA mở -> chỉ ghi vào unverified_hypotheses
             norm_text = normalize_dom_text(text)
-            is_book_closeup = any(
-                k in norm_text
-                for k in ("cận cảnh", "gáy sách", "tem lưu chiểu", "mã tem", "đang khóa", "đang khoá", "vị trí ")
+            has_closeup_close_btn = any(
+                isinstance(r, Mapping) and normalize_dom_text(r.get("name") or "").startswith("cất lại:")
+                for r in refs
             )
-            if is_book_closeup and not any(
-                isinstance(r, Mapping) and str(r.get("role") or "") in ("textbox", "combobox") for r in refs
+            is_book_closeup = (
+                any(
+                    k in norm_text
+                    for k in ("cận cảnh", "gáy sách", "tem lưu chiểu", "mã tem", "đang khóa", "đang khoá", "vị trí ")
+                )
+                or has_closeup_close_btn
+            )
+            if (
+                is_book_closeup
+                and not _is_wallet_view(text, refs, alerts)
+                and not any(
+                    isinstance(r, Mapping) and str(r.get("role") or "") in ("textbox", "combobox") for r in refs
+                )
             ):
                 cand_val, cand_raw = _find_stamp_in_text(text)
                 if cand_val:
