@@ -38,14 +38,15 @@
 
 ## [CONTEXT: khi_ap]
 ### Khu vực quy chế bảo quản & trạm điều khiển
-- **1. Đọc đủ tài liệu của phiên hiện tại TRƯỚC khi mở Trạm điều khiển:**
-  - KHÔNG mở Trạm điều khiển trước. Bắt buộc mở đọc **CẢ** Hồ sơ ấn bản (lấy đầy đủ thông số vật phẩm) **LẪN** Bảng quy chế bảo quản đang dán trên tường phòng này trước.
-  - Suy luận phương thức bao gói và ngăn tủ trực tiếp từ quy chế vừa đọc trong phiên hiện tại; tuyệt đối không áp mốc năm hay công thức học thuộc từ đề cũ.
-- **2. Thao tác cụm điều khiển động:**
-  - Mở **Trạm điều khiển**, chọn đúng **Phương thức bao gói** trước (`select_ref`).
-  - Sau khi trang cập nhật xong và hiện thêm ô **Ngăn Tủ**, chọn đúng ngăn tủ theo quy chế.
-  - Khi hai nút `"Xác nhận"` xuất hiện, kiểm tra kỹ `region` (`<fieldset><legend>`) và bấm nút `"Xác nhận"` nằm trong vùng **kích hoạt mở khóa**, tuyệt đối tránh vùng **hủy**.
-- **3. Hành động cấm:** Không chọn phương án bị bảng quy chế cấm; không bấm `"Xác nhận"` khi chưa ghi đúng `region` kích hoạt.
+- **1. Thứ tự đọc tài liệu (BẮT BUỘC trước khi mở Trạm điều khiển):**
+  1. Mở **Hồ sơ ấn bản** để đọc thông số vật phẩm → bấm `Cất lại`.
+  2. Mở **Bảng quy chế bảo quản** để đọc quy chế của phiên hiện tại → bấm `Cất lại`.
+  3. Chỉ khi **CẢ HAI** đã có trong `Các cận cảnh đã mở xem trong phòng hiện tại`, mới mở **Trạm điều khiển**. Tuyệt đối không áp mốc năm hay công thức học thuộc từ đề cũ.
+- **2. Thao tác cụm điều khiển động (chọn ĐÚNG 1 LẦN mỗi ô, kiểm tra `Các trường đã điền trên biểu mẫu hiện tại`):**
+  - Nếu chưa có `package`: gọi `select_ref` cho **Phương thức bao gói**.
+  - Nếu đã có `package` nhưng chưa có `cabinet`: gọi `select_ref` cho **Ngăn Tủ**.
+  - Nếu đã có **CẢ `package` LẪN `cabinet`**: bấm NGAY nút `"Xác nhận"` có `region` (`<fieldset><legend>`) thuộc vùng **kích hoạt mở khóa** (tránh vùng hủy). **TUYỆT ĐỐI KHÔNG** chọn lại `package` khi đã chọn `cabinet` vì chọn lại `package` sẽ xóa trắng `cabinet`!
+- **3. Hành động cấm:** Không chọn phương án bị bảng quy chế cấm; không bấm `"Xác nhận"` khi chưa ghi đúng `region` kích hoạt; không chọn lặp `package`.
 
 ## [CONTEXT: thu_ngan]
 ### Khu vực đặt cọc, đối soát sổ giao dịch & bàn giao chủ thẻ
