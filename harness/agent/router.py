@@ -49,6 +49,17 @@ def _detect_context_id(snapshot: Snapshot) -> str | None:
         return "muc_luc"
     if any(k in text_norm for k in ("trạm kiểm thẻ", "đăng nhập nhận sách")):
         return "tien_sanh"
+
+    # Fallback thuần cấu trúc WAI-ARIA cho đề ẩn đổi toàn bộ tên tiếng Việt
+    textbox_count = sum(1 for r in refs if isinstance(r, Mapping) and str(r.get("role") or "") == "textbox")
+    combobox_count = sum(1 for r in refs if isinstance(r, Mapping) and str(r.get("role") or "") == "combobox")
+    has_password = any(isinstance(r, Mapping) and str(r.get("input_type") or "").casefold() == "password" for r in refs)
+    if textbox_count >= 2 and not has_password:
+        return "thu_ngan"
+    if combobox_count >= 2 and textbox_count == 0:
+        return "khi_ap"
+    if _is_visual_shelf(snapshot):
+        return "muc_luc"
     return None
 
 
@@ -120,8 +131,8 @@ def _is_stalled(ctx: StepContext) -> bool:
     # 6 bước liên tiếp chỉ lặp đi lặp lại <= 2 phần tử -> bị kẹt vòng lặp
     if len(fps) <= 2:
         return True
-    # Đã thử >= 14 bước không phải xoay bánh số trong cùng phòng hiện tại
-    if len(recent_non_wheel) >= 14:
+    # Đã thử >= 12 bước không phải xoay bánh số trong cùng phòng hiện tại
+    if len(recent_non_wheel) >= 12:
         return True
     return False
 
@@ -141,12 +152,15 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
     context_id = _detect_context_id(snapshot)
     stalled = _is_stalled(ctx)
 
+    combobox_count = sum(1 for r in refs if isinstance(r, Mapping) and str(r.get("role") or "") == "combobox")
+    textbox_count = sum(1 for r in refs if isinstance(r, Mapping) and str(r.get("role") or "") == "textbox")
+
     # 1. Kệ nhiều ảnh thiếu mô tả chữ -> luôn bật công cụ thị giác gemini-decision-1
     if _is_visual_shelf(snapshot):
         return {
             "model": "gemini-3.8-flash" if stalled else "gemini-3.1-flash-lite",
-            "reasoning_effort": "medium" if stalled else "none",
-            "max_output_tokens": 900 if stalled else 600,
+            "reasoning_effort": "low" if stalled else "none",
+            "max_output_tokens": 4000 if stalled else 1200,
             "temperature": None,
             "send_image": True,
             "use_visual_decision": True,
@@ -155,12 +169,12 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
             "reason": "kệ ảnh nhiều phần tử role=img -> bật use_visual_decision" + (" + nâng bậc gỡ kẹt" if stalled else ""),
         }
 
-    # 2. Lỗi liên tiếp, kẹt vòng lặp, hoặc yêu cầu nâng bậc -> dùng model mạnh gemini-3.8-flash để gỡ rối
+    # 2. Lỗi liên tiếp, kẹt vòng lặp, hoặc yêu cầu nâng bậc -> dùng model mạnh gemini-3.8-flash (low + 4000 để tránh tràn reasoning)
     if failures >= 2 or upgrade_requested or stalled:
         return {
             "model": "gemini-3.8-flash",
-            "reasoning_effort": "medium",
-            "max_output_tokens": 1000,
+            "reasoning_effort": "low",
+            "max_output_tokens": 4000,
             "temperature": None,
             "send_image": False,
             "use_visual_decision": False,
@@ -169,48 +183,47 @@ def select_model(snapshot: Snapshot, ctx: StepContext) -> ModelRoute:
             "reason": f"nâng bậc gemini-3.8-flash (failures={failures}, stalled={stalled}, upgrade={upgrade_requested})",
         }
 
-    # 3. Bước rủi ro cao / nhiều ràng buộc / phòng lạ đổi tên trên đề ẩn (context_id is None)
-    combobox_count = sum(1 for r in refs if isinstance(r, Mapping) and str(r.get("role") or "") == "combobox")
+    # 3. Bước rủi ro cao / nhiều ràng buộc (cảnh báo, lỗi form, OTP, sau submit, hoặc biểu mẫu nhiều ô/combobox)
     high_risk = bool(
         has_alert
         or has_invalid
         or has_otp_input
         or submit_count >= 1
-        or context_id is None
-        or (context_id == "khi_ap" and combobox_count >= 1)
+        or combobox_count >= 1
+        or (context_id is None and textbox_count >= 2)
     )
     if high_risk:
         return {
             "model": "gemini-3.5-flash-lite",
             "reasoning_effort": "low",
-            "max_output_tokens": 800,
+            "max_output_tokens": 4000,
             "temperature": None,
             "send_image": False,
             "use_visual_decision": False,
             "context_id": context_id,
             "subgoal": "xử lý bước nhiều điều kiện, phòng biến thể hoặc giao dịch nhạy cảm",
-            "reason": "bước rủi ro cao hoặc giao diện biến thể -> chọn gemini-3.5-flash-lite",
+            "reason": "bước rủi ro cao hoặc biểu mẫu nhiều điều kiện -> chọn gemini-3.5-flash-lite",
         }
 
-    # 4. Phòng Mục Lục & Quầy Thu Ngân (lần điền đầu): dùng 3.1-flash-lite (reasoning=none, rất rẻ mà không đi vòng)
-    if context_id in ("muc_luc", "thu_ngan"):
+    # 4. Phòng Mục Lục, Quầy Thu Ngân (lần điền đầu) hoặc phòng chưa rõ ngữ cảnh -> 3.1-flash-lite (reasoning=none, không bao giờ cắt JSON)
+    if context_id in ("muc_luc", "thu_ngan") or context_id is None:
         return {
             "model": "gemini-3.1-flash-lite",
             "reasoning_effort": "none",
-            "max_output_tokens": 600,
+            "max_output_tokens": 1200,
             "temperature": None,
             "send_image": False,
             "use_visual_decision": False,
             "context_id": context_id,
             "subgoal": "thu thập manh mối và điền biểu mẫu chính xác",
-            "reason": f"bối cảnh {context_id} -> dùng gemini-3.1-flash-lite với reasoning=none",
+            "reason": f"bối cảnh {context_id or 'unknown'} -> dùng gemini-3.1-flash-lite với reasoning=none",
         }
 
     # 5. Bước đọc nhãn / mở cận cảnh / đăng nhập đơn giản -> model rẻ nhất, tắt reasoning
     return {
         "model": cheapest_chat_model(),
         "reasoning_effort": "none",
-        "max_output_tokens": 600,
+        "max_output_tokens": 1200,
         "temperature": None,
         "send_image": False,
         "use_visual_decision": False,
